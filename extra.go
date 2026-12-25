@@ -37,8 +37,10 @@ func (m *model) handleLine(line string) { // * lets it change the model
 		var hostView int
 		g := &m.game
 		if g.on {
-			fmt.Sscan(s, &g.bx, &g.by, &g.p1, &hostView, &g.score1, &g.score2)
+			fmt.Sscan(s, &g.bx, &g.by, &g.p1, &hostView, &g.score1, &g.score2, &g.wait)
 		}
+	} else if n, ok := strings.CutPrefix(line, "\x00NAME|"); ok {
+		m.friendName = n
 	} else {
 		m.typingUntil = time.Time{}
 		m.messages = append(m.messages, "friend: "+line)

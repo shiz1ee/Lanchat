@@ -24,9 +24,9 @@ func (m model) chatView() string {
 	for _, msg := range m.messages[start:] {
 		switch {
 		case strings.HasPrefix(msg, "you: "):
-			lines = append(lines, youStyle.Render(msg))
+			lines = append(lines, youStyle.Render(m.myName+": "+strings.TrimPrefix(msg, "you: ")))
 		case strings.HasPrefix(msg, "friend: "):
-			lines = append(lines, friendStyle.Render(msg))
+			lines = append(lines, friendStyle.Render(m.friendName+": "+strings.TrimPrefix(msg, "friend: ")))
 		default:
 			lines = append(lines, dimStyle.Render(msg))
 		}
@@ -34,7 +34,7 @@ func (m model) chatView() string {
 
 	typing := ""
 	if time.Now().Before(m.typingUntil) {
-		typing = dimStyle.Render("friend is typing...")
+		typing = dimStyle.Render(m.friendName + " is typing...")
 	}
 
 	chat := boxStyle.Width(60).Render(strings.Join(lines, "\n"))

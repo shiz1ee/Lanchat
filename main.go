@@ -20,6 +20,8 @@ type model struct {
 	ping        time.Duration
 	game        game
 	isHost      bool
+	myName      string
+	friendName  string
 }
 
 func (m model) Init() tea.Cmd {
@@ -32,15 +34,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		wasOn := m.game.on
 		m.handleLine(string(msg))
 		if m.isHost && !wasOn && m.game.on {
-			return m, tea.Batch(waitForMessage(m.reader), frame())
+			return m, tea.Batch(waitForMessage(m.reader), frame(m.game.delay()))
 		}
 		return m, waitForMessage(m.reader)
 	case frameMsg:
 		if m.game.on {
 			m.game.step()
 			g := m.game
-			fmt.Fprintf(m.conn, "\x00BALL|%d %d %d %d %d %d\n", g.bx, g.by, g.p1, g.p2, g.score1, g.score2)
-			return m, frame()
+			fmt.Fprintf(m.conn, "\x00BALL|%d %d %d %d %d %d %d\n", g.bx, g.by, g.p1, g.p2, g.score1, g.score2, g.wait)
+			return m, frame(m.game.delay())
 		}
 	case tickMsg:
 		fmt.Fprintf(m.conn, "\x00PING|%d\n", time.Now().UnixNano())
@@ -61,7 +63,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.game = newGame()
 				fmt.Fprintln(m.conn, "\x00GAME")
 				if m.isHost {
-					return m, frame()
+					return m, frame(m.game.delay())
 				}
 				return m, nil
 			}
@@ -106,6 +108,12 @@ func main() {
 	if len(os.Args) > 2 {
 		addr = os.Args[2]
 	}
+	name := ""
+	fmt.Print("your name (one word): ")
+	fmt.Scanln(&name)
+	if name == "" {
+		name = os.Args[1]
+	}
 	conn, err := connect(os.Args[1], addr)
 	if err != nil {
 		fmt.Println("error:", err)
@@ -117,7 +125,8 @@ func main() {
 		return
 	}
 	defer conn.Close()
-	if _, err := tea.NewProgram(model{conn: conn, reader: bufio.NewReader(conn), isHost: os.Args[1] == "host"}).Run(); err != nil {
+	fmt.Fprintln(conn, "\x00NAME|"+name)
+	if _, err := tea.NewProgram(model{conn: conn, reader: bufio.NewReader(conn), isHost: os.Args[1] == "host", myName: name, friendName: "friend"}).Run(); err != nil {
 		fmt.Println("error:", err)
 		os.Exit(1)
 	}
