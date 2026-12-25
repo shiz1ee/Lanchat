@@ -61,7 +61,11 @@ func main() {
 		fmt.Println("use: go run . hose OR go run . join")
 		return
 	}
-	conn, err := connect(os.Args[1])
+	addr := "localhost"
+	if len(os.Args) > 2 {
+		addr = os.Args[2]
+	}
+	conn, err := connect(os.Args[1], addr)
 	if err != nil {
 		fmt.Println("error:", err)
 		return

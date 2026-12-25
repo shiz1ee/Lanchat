@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-func connect(mode string) (net.Conn, error) {
+func connect(mode, addr string) (net.Conn, error) {
 	if mode == "host" {
 		ln, err := net.Listen("tcp", ":9000")
 		if err != nil {
@@ -19,7 +19,7 @@ func connect(mode string) (net.Conn, error) {
 		fmt.Println("waiting for friend...")
 		return ln.Accept()
 	}
-	return net.Dial("tcp", "localhost:9000")
+	return net.Dial("tcp", addr+":9000")
 }
 
 type incomingMsg string
