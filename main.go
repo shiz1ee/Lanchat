@@ -36,6 +36,8 @@ type model struct {
 	myName      string
 	friendName  string
 	blink       bool
+	joinAddr    string
+	offline     bool
 }
 
 func (m model) Init() tea.Cmd {
@@ -45,6 +47,7 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case incomingMsg:
+		m.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 		wasOn := m.game.on
 		m.handleLine(string(msg))
 		if m.isHost && !wasOn && m.game.on {
@@ -65,8 +68,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		fmt.Fprintf(m.conn, "\x00PING|%d\n", time.Now().UnixNano())
 		return m, tick()
 	case disconnectedMsg:
-		m.messages = append(m.messages, "-- disconnected --")
+		m.conn.Close()
+		m.offline = true
 		m.game.on = false
+		m.messages = append(m.messages, "-- disconnected, reconnecting... --")
+		return m, reconnect(m.isHost, m.joinAddr)
+	case reconnectedMsg:
+		m.conn, m.offline = msg.conn, false
+		m.reader = bufio.NewReader(msg.conn)
+		fmt.Fprintln(m.conn, "\x00NAME|"+m.myName)
+		m.messages = append(m.messages, "-- reconnected, safely code: "+msg.code+" --")
+		return m, waitForMessage(m.reader)
 	case tea.KeyPressMsg:
 		if m.game.on {
 			return m.gameKey(msg.String())
@@ -80,7 +92,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.messages = append(m.messages, "-- theme: "+nextTheme()+" --")
 				return m, nil
 			}
-			if m.input == "/pong" {
+			if m.input == "/pong" && !m.offline {
 				m.input = ""
 				m.game = newGame()
 				fmt.Fprintln(m.conn, "\x00GAME")
@@ -89,7 +101,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			}
-			if m.input != "" {
+			if m.input != "" && !m.offline {
 				fmt.Fprintln(m.conn, m.input)
 				m.messages = append(m.messages, "you: "+m.input)
 				m.input = ""
@@ -140,20 +152,23 @@ func main() {
 	if name == "" {
 		name = mode
 	}
+	if mode == "host" {
+		fmt.Println("waiting for a friend...")
+	}
 	conn, err := connect(mode, choice.addr)
 	if err != nil {
 		pause("error: " + err.Error())
 		return
 	}
-	conn, err = secure(conn, mode == "host")
+	conn, code, err := secure(conn, mode == "host")
 	if err != nil {
-		pause("error: " + err.Error())
+		pause("safety code: " + code + "\ncompare it, then press Enter")
 		return
 	}
 	defer conn.Close()
 	pause("compare the safety code, then press Enter")
 	fmt.Fprintln(conn, "\x00NAME|"+name)
-	m := model{conn: conn, reader: bufio.NewReader(conn), isHost: mode == "host", myName: name, friendName: "friend"}
+	m := model{conn: conn, reader: bufio.NewReader(conn), isHost: mode == "host", myName: name, friendName: "friend", joinAddr: choice.addr}
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		pause("error: " + err.Error())
 	}

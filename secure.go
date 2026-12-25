@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func secure(conn net.Conn, isHost bool) (net.Conn, error) {
+func secure(conn net.Conn, isHost bool) (net.Conn, string, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
 	var cert []byte
 	var tc *tls.Conn
@@ -21,7 +21,7 @@ func secure(conn net.Conn, isHost bool) (net.Conn, error) {
 	if isHost {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		t := &x509.Certificate{
 			SerialNumber: big.NewInt(1),
@@ -30,7 +30,7 @@ func secure(conn net.Conn, isHost bool) (net.Conn, error) {
 		}
 		cert, err = x509.CreateCertificate(rand.Reader, t, t, &key.PublicKey, key)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		cfg.Certificates = []tls.Certificate{{Certificate: [][]byte{cert}, PrivateKey: key}}
 		tc = tls.Server(conn, cfg)
@@ -40,12 +40,11 @@ func secure(conn net.Conn, isHost bool) (net.Conn, error) {
 	}
 
 	if err := tc.Handshake(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !isHost {
 		cert = tc.ConnectionState().PeerCertificates[0].Raw
 	}
 	sum := sha256.Sum256(cert)
-	fmt.Printf("safely code: %x\n", sum[:8])
-	return tc, nil
+	return tc, fmt.Sprintf("%x", sum[:8]), nil
 }

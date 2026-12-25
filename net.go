@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"fmt"
 	"net"
 	"strings"
 	"time"
@@ -17,7 +16,6 @@ func connect(mode, addr string) (net.Conn, error) {
 			return nil, err
 		}
 		defer ln.Close()
-		fmt.Println("waiting for friend...")
 		done := make(chan struct{})
 		go announce(done)
 		defer close(done)
