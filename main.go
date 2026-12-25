@@ -61,7 +61,7 @@ func main() {
 		fmt.Println("use: go run . hose OR go run . join")
 		return
 	}
-	addr := "localhost"
+	addr := ""
 	if len(os.Args) > 2 {
 		addr = os.Args[2]
 	}
