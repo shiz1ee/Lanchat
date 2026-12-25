@@ -38,6 +38,6 @@ func (m model) chatView() string {
 	}
 
 	chat := boxStyle.Width(60).Render(strings.Join(lines, "\n"))
-	input := boxStyle.Width(60).Render("> " + m.input)
+	input := boxStyle.Width(60).Render("> " + m.input + cursorChar(m.blink))
 	return title + "\n" + chat + "\n" + typing + "\n" + input + "\n" + dimStyle.Render("/pong to play ● ctrl+c to quit")
 }

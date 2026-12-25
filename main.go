@@ -10,6 +10,19 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+type blinkMsg struct{}
+
+func blinkTick() tea.Cmd {
+	return tea.Tick(500*time.Millisecond, func(time.Time) tea.Msg { return blinkMsg{} })
+}
+
+func cursorChar(on bool) string {
+	if on {
+		return "█"
+	}
+	return " "
+}
+
 type model struct {
 	messages    []string
 	input       string
@@ -22,10 +35,11 @@ type model struct {
 	isHost      bool
 	myName      string
 	friendName  string
+	blink       bool
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(waitForMessage(m.reader), tick())
+	return tea.Batch(waitForMessage(m.reader), tick(), blinkTick())
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -44,6 +58,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			fmt.Fprintf(m.conn, "\x00BALL|%d %d %d %d %d %d %d\n", g.bx, g.by, g.p1, g.p2, g.score1, g.score2, g.wait)
 			return m, frame(m.game.delay())
 		}
+	case blinkMsg:
+		m.blink = !m.blink
+		return m, blinkTick()
 	case tickMsg:
 		fmt.Fprintf(m.conn, "\x00PING|%d\n", time.Now().UnixNano())
 		return m, tick()
@@ -99,35 +116,40 @@ func (m model) View() tea.View {
 	return v
 }
 
+func pause(text string) {
+	fmt.Println(text)
+	bufio.NewReader(os.Stdin).ReadString('\n')
+}
+
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Println("use: go run . host OR go run . join")
+	res, err := tea.NewProgram(menu{}).Run()
+	if err != nil {
+		pause("error: " + err.Error())
 		return
 	}
-	addr := ""
-	if len(os.Args) > 2 {
-		addr = os.Args[2]
+	choice := res.(menu)
+	if !choice.done {
+		return
 	}
-	name := ""
-	fmt.Print("your name (one word): ")
-	fmt.Scanln(&name)
+	mode, name := choice.mode(), choice.name
 	if name == "" {
-		name = os.Args[1]
+		name = mode
 	}
-	conn, err := connect(os.Args[1], addr)
+	conn, err := connect(mode, choice.addr)
 	if err != nil {
-		fmt.Println("error:", err)
+		pause("error: " + err.Error())
 		return
 	}
-	conn, err = secure(conn, os.Args[1] == "host")
+	conn, err = secure(conn, mode == "host")
 	if err != nil {
-		fmt.Println("error:", err)
+		pause("error: " + err.Error())
 		return
 	}
 	defer conn.Close()
+	pause("compare the safety code, then press Enter")
 	fmt.Fprintln(conn, "\x00NAME|"+name)
-	if _, err := tea.NewProgram(model{conn: conn, reader: bufio.NewReader(conn), isHost: os.Args[1] == "host", myName: name, friendName: "friend"}).Run(); err != nil {
-		fmt.Println("error:", err)
-		os.Exit(1)
+	m := model{conn: conn, reader: bufio.NewReader(conn), isHost: mode == "host", myName: name, friendName: "friend"}
+	if _, err := tea.NewProgram(m).Run(); err != nil {
+		pause("error: " + err.Error())
 	}
 }
