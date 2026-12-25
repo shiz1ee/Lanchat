@@ -27,6 +27,18 @@ func (m *model) handleLine(line string) { // * lets it change the model
 		if err == nil {
 			m.ping = time.Since(time.Unix(0, n)) // round trip
 		}
+	} else if line == "\x00GAME" {
+		m.game = newGame()
+	} else if line == "\x00QUIT" {
+		m.game.on = false
+	} else if y, ok := strings.CutPrefix(line, "\x00PAD|"); ok {
+		fmt.Sscan(y, &m.game.p2)
+	} else if s, ok := strings.CutPrefix(line, "\x00BALL|"); ok {
+		var hostView int
+		g := &m.game
+		if g.on {
+			fmt.Sscan(s, &g.bx, &g.by, &g.p1, &hostView, &g.score1, &g.score2)
+		}
 	} else {
 		m.typingUntil = time.Time{}
 		m.messages = append(m.messages, "friend: "+line)
