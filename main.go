@@ -6,26 +6,32 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
 
 type model struct {
-	messages []string
-	input    string
-	conn     net.Conn
-	reader   *bufio.Reader
+	messages    []string
+	input       string
+	conn        net.Conn
+	reader      *bufio.Reader
+	lastTyped   time.Time
+	typingUntil time.Time
+	ping        time.Duration
 }
 
 func (m model) Init() tea.Cmd {
-	return waitForMessage(m.reader)
+	return tea.Batch(waitForMessage(m.reader), tick())
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case incomingMsg:
-		m.messages = append(m.messages, "friend: "+string(msg))
+		m.handleLine(string(msg))
 		return m, waitForMessage(m.reader)
+	case tickMsg:
+		fmt.Fprintf(m.conn, "\x00PING|%d\n", time.Now().UnixNano())
 	case disconnectedMsg:
 		m.messages = append(m.messages, "-- disconnected --")
 	case tea.KeyPressMsg:
@@ -45,20 +51,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		default:
 			m.input += msg.Text
+
+			if msg.Text != "" && time.Since(m.lastTyped) > time.Second {
+				fmt.Fprintln(m.conn, "\x00TYPING")
+				m.lastTyped = time.Now()
+			}
 		}
 	}
 	return m, nil
 }
 
 func (m model) View() tea.View {
-	s := strings.Join(m.messages, "\n")
+	s := fmt.Sprintf("ping: %s\n\n", m.ping.Round(time.Microsecond))
+	s += strings.Join(m.messages, "\n")
+	if time.Now().Before(m.typingUntil) {
+		s += "\nfriend is typing..."
+	}
 	s += "\n\n> " + m.input
 	return tea.NewView(s)
 }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("use: go run . hose OR go run . join")
+		fmt.Println("use: go run . host OR go run . join")
 		return
 	}
 	addr := ""
