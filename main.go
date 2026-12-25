@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -45,8 +44,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tickMsg:
 		fmt.Fprintf(m.conn, "\x00PING|%d\n", time.Now().UnixNano())
+		return m, tick()
 	case disconnectedMsg:
 		m.messages = append(m.messages, "-- disconnected --")
+		m.game.on = false
 	case tea.KeyPressMsg:
 		if m.game.on {
 			return m.gameKey(msg.String())
@@ -87,16 +88,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() tea.View {
+	s := m.chatView()
 	if m.game.on {
-		return tea.NewView(m.drawGame())
+		s = boxStyle.Render(m.drawGame())
 	}
-	s := fmt.Sprintf("ping: %s\n\n", m.ping.Round(time.Microsecond))
-	s += strings.Join(m.messages, "\n")
-	if time.Now().Before(m.typingUntil) {
-		s += "\nfriend is typing..."
-	}
-	s += "\n\n> " + m.input
-	return tea.NewView(s)
+	v := tea.NewView(s)
+	v.AltScreen = true
+	return v
 }
 
 func main() {
