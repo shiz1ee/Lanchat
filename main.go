@@ -85,6 +85,11 @@ func main() {
 		fmt.Println("error:", err)
 		return
 	}
+	conn, err = secure(conn, os.Args[1] == "host")
+	if err != nil {
+		fmt.Println("error:", err)
+		return
+	}
 	defer conn.Close()
 	if _, err := tea.NewProgram(model{conn: conn, reader: bufio.NewReader(conn)}).Run(); err != nil {
 		fmt.Println("error:", err)
