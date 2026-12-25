@@ -47,12 +47,19 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 	case "backspace":
-		if m.step == 1 && len(m.name) > 0 {
+		if m.step == 1 {
 			r := []rune(m.name)
-			m.name = string(r[len(r)-1])
+			if len(r) > 0 {
+				end := len(r) - 1
+				m.name = string(r[:end])
+			}
 		}
-		if m.step == 2 && len(m.addr) > 0 {
-			m.addr = m.addr[:len(m.addr)-1]
+		if m.step == 2 {
+			r := []rune(m.addr)
+			if len(r) > 0 {
+				end := len(r) - 1
+				m.addr = string(r[:end])
+			}
 		}
 	default:
 		if m.step == 1 {

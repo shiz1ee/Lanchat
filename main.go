@@ -75,6 +75,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+c":
 			return m, tea.Quit
 		case "enter":
+			if m.input == "/theme" {
+				m.input = ""
+				m.messages = append(m.messages, "-- theme: "+nextTheme()+" --")
+				return m, nil
+			}
 			if m.input == "/pong" {
 				m.input = ""
 				m.game = newGame()
