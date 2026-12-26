@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strconv"
 	"strings"
@@ -41,6 +42,11 @@ func (m *model) handleLine(line string) { // * lets it change the model
 		}
 	} else if n, ok := strings.CutPrefix(line, "\x00NAME|"); ok {
 		m.friendName = n
+	} else if data, ok := strings.CutPrefix(line, "\x00IMG|"); ok {
+		art, err := base64.StdEncoding.DecodeString(data)
+		if err == nil {
+			m.messages = append(m.messages, m.friendName+" sent:\n"+string(art))
+		}
 	} else {
 		m.typingUntil = time.Time{}
 		m.messages = append(m.messages, "friend: "+line)

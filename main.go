@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -38,6 +40,7 @@ type model struct {
 	blink       bool
 	joinAddr    string
 	offline     bool
+	height      int
 }
 
 func (m model) Init() tea.Cmd {
@@ -79,6 +82,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		fmt.Fprintln(m.conn, "\x00NAME|"+m.myName)
 		m.messages = append(m.messages, "-- reconnected, safely code: "+msg.code+" --")
 		return m, waitForMessage(m.reader)
+	case tea.PasteMsg:
+		m.input += msg.Content
+	case tea.WindowSizeMsg:
+		m.height = msg.Height
 	case tea.KeyPressMsg:
 		if m.game.on {
 			return m.gameKey(msg.String())
@@ -87,6 +94,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+c":
 			return m, tea.Quit
 		case "enter":
+			if path, ok := strings.CutPrefix(m.input, "/img "); ok && !m.offline {
+				m.input = ""
+				art, err := toASCII(strings.Trim(path, `"`))
+				if err != nil {
+					m.messages = append(m.messages, "-- can't open image --")
+					return m, nil
+				}
+				fmt.Fprintln(m.conn, "\x00IMG|"+base64.StdEncoding.EncodeToString([]byte(art)))
+				m.messages = append(m.messages, "you sent:\n"+art)
+				return m, nil
+			}
 			if m.input == "/theme" {
 				m.input = ""
 				m.messages = append(m.messages, "-- theme: "+nextTheme()+" --")

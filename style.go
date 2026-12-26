@@ -32,12 +32,18 @@ func (m model) chatView() string {
 		}
 	}
 
+	all := strings.Split(strings.TrimRight(strings.Join(lines, "\n"), "\n"), "\n")
+	room := max(3, m.height-9)
+	if len(all) > room {
+		all = all[len(all)-room:]
+	}
+
 	typing := ""
 	if time.Now().Before(m.typingUntil) {
 		typing = dimStyle.Render(m.friendName + " is typing...")
 	}
 
-	chat := boxStyle.Width(60).Render(strings.Join(lines, "\n"))
+	chat := boxStyle.Width(60).Render(strings.Join(all, "\n"))
 	input := boxStyle.Width(60).Render("> " + m.input + cursorChar(m.blink))
 	return title + "\n" + chat + "\n" + typing + "\n" + input + "\n" + dimStyle.Render("/pong to play ● /theme for colors ● ctrl+c to quit")
 }
