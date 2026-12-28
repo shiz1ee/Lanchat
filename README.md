@@ -13,7 +13,7 @@ A terminal chat app for two people on the same Wi-Fi, made with Go and bubble Te
 ## Screenshots
 ![start menu](screenshots/menu.png)
 ![chat](screenshots/chat.png)
-![pong]{screenshots/pong.png}
+![pong](screenshots/pong.png)
 
 ## Run it. Download `lanchat.exe` from Releases and open it on both computers.
 One hosts, other joins. Check that the safety codes match.
