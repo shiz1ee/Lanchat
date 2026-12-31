@@ -180,13 +180,14 @@ func main() {
 	}
 	conn, code, err := secure(conn, mode == "host")
 	if err != nil {
-		pause("safety code: " + code + "\ncompare it, then press Enter")
+		pause("error: " + err.Error())
 		return
 	}
 	defer conn.Close()
-	pause("compare the safety code, then press Enter")
+	pause("safety code: " + code + "\ncompare it, then press Enter")
 	fmt.Fprintln(conn, "\x00NAME|"+name)
 	m := model{conn: conn, reader: bufio.NewReader(conn), isHost: mode == "host", myName: name, friendName: "friend", joinAddr: choice.addr}
+	m.messages = append(m.messages, "-- safety code: "+code+" (must match your friend's) --")
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		pause("error: " + err.Error())
 	}
